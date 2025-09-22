@@ -1,0 +1,260 @@
+import tkinter as tk
+try:
+    from tkinter import ttk
+except ImportError:
+    ttk = tk  # Fallback to basic tk widgets
+from tkinter import messagebox
+import os
+
+class TodoApp:
+    def __init__(self, root):
+        try:
+            self.root = root
+            self.root.title("Milo's To-Do List")
+            self.root.geometry("400x600")
+            print("GUI initialized")  # Debug output
+
+            # List to store tasks
+            self.tasks = []
+            self.task_file = "tasks.txt"
+
+            # Load tasks from file
+            self.load_tasks()
+
+            # Input field for new tasks
+            self.task_entry = tk.Entry(root, width=35)
+            self.task_entry.pack(pady=5)
+            tk.Label(root, text="Enter task").pack()
+
+            # Input field for tags
+            self.tag_entry = tk.Entry(root, width=35)
+            self.tag_entry.pack(pady=5)
+            tk.Label(root, text="Enter tag (optional)").pack()
+
+            # Dropdown for color selection
+            self.color_var = tk.StringVar(value="White")
+            color_options = ["White", "Red", "Green", "Blue", "Yellow"]
+            try:
+                self.color_menu = ttk.OptionMenu(root, self.color_var, "White", *color_options)
+            except:
+                self.color_menu = tk.OptionMenu(root, self.color_var, *color_options)
+            self.color_menu.pack(pady=5)
+            tk.Label(root, text="Select task color").pack()
+
+            # Input field for notes
+            self.note_entry = tk.Entry(root, width=35)
+            self.note_entry.pack(pady=5)
+            tk.Label(root, text="Enter note (optional)").pack()
+
+            # Add task button
+            self.add_button = tk.Button(root, text="Add Task", command=self.add_task, bg="lightgreen")
+            self.add_button.pack(pady=5)
+
+            # Listbox to display tasks
+            self.task_listbox = tk.Listbox(root, width=45, height=12, selectmode=tk.SINGLE)
+            self.task_listbox.pack(pady=10)
+
+            # Populate listbox with tasks
+            self.update_listbox()
+
+            # Bind selection event for debugging
+            self.task_listbox.bind('<<ListboxSelect>>', lambda event: print(f"Listbox selection: {self.task_listbox.curselection()}"))
+
+            # Ensure listbox can receive focus
+            self.task_listbox.focus_set()
+
+            # Input field for delete/pin/view by index
+            self.index_entry = tk.Entry(root, width=10)
+            self.index_entry.pack(pady=5)
+            tk.Label(root, text="Enter task number to delete/pin/view note (optional)").pack()
+
+            # Delete task button
+            self.delete_button = tk.Button(root, text="Delete Selected Task", command=self.delete_task, bg="lightcoral")
+            self.delete_button.pack(pady=5)
+
+            # Pin/unpin task button
+            self.pin_button = tk.Button(root, text="Pin/Unpin Task", command=self.toggle_pin_task, bg="lightyellow")
+            self.pin_button.pack(pady=5)
+
+            # View note button
+            self.view_note_button = tk.Button(root, text="View Task Note", command=self.view_note, bg="lightcyan")
+            self.view_note_button.pack(pady=5)
+        except Exception as e:
+            print(f"Error initializing GUI: {str(e)}")
+            raise
+
+    def load_tasks(self):
+        try:
+            if os.path.exists(self.task_file):
+                with open(self.task_file, "r") as file:
+                    for line in file:
+                        line = line.strip()
+                        if line:
+                            # Expected format: task|tag|pinned|color|note
+                            parts = line.split("|")
+                            if len(parts) == 5:
+                                task, tag, pinned, color, note = parts
+                                # Validate color
+                                if color not in ["White", "Red", "Green", "Blue", "Yellow"]:
+                                    color = "White"
+                                self.tasks.append({
+                                    "task": task,
+                                    "tag": tag,
+                                    "pinned": pinned == "True",
+                                    "color": color,
+                                    "note": note
+                                })
+                            else:
+                                print(f"Skipping invalid line in tasks.txt: {line}")
+            print(f"Loaded tasks: {self.tasks}")
+        except Exception as e:
+            print(f"Error loading tasks: {str(e)}")
+            self.tasks = []  # Reset tasks to avoid corruption
+
+    def save_tasks(self):
+        try:
+            with open(self.task_file, "w") as file:
+                for task in self.tasks:
+                    file.write(f"{task['task']}|{task['tag']}|{task['pinned']}|{task['color']}|{task['note']}\n")
+            print(f"Saved tasks: {self.tasks}")
+        except Exception as e:
+            print(f"Error saving tasks: {str(e)}")
+
+    def update_listbox(self):
+        try:
+            self.task_listbox.delete(0, tk.END)
+            pinned_tasks = [t for t in self.tasks if t["pinned"]]
+            unpinned_tasks = [t for t in self.tasks if not t["pinned"]]
+            for i, task in enumerate(pinned_tasks + unpinned_tasks):
+                display_text = f"[PINNED] {task['task']}" if task["pinned"] else task["task"]
+                if task["tag"]:
+                    display_text += f" [{task['tag']}]"
+                self.task_listbox.insert(tk.END, display_text)
+                try:
+                    self.task_listbox.itemconfig(i, {'bg': task['color'].lower()})
+                except:
+                    print(f"Invalid color for task {task['task']}: {task['color']}")
+                    self.task_listbox.itemconfig(i, {'bg': 'white'})
+        except Exception as e:
+            print(f"Error updating listbox: {str(e)}")
+
+    def add_task(self):
+        try:
+            task = self.task_entry.get()
+            tag = self.tag_entry.get()
+            color = self.color_var.get()
+            note = self.note_entry.get()
+            if task:
+                self.tasks.append({
+                    "task": task,
+                    "tag": tag,
+                    "pinned": False,
+                    "color": color,
+                    "note": note
+                })
+                self.update_listbox()
+                self.task_entry.delete(0, tk.END)
+                self.tag_entry.delete(0, tk.END)
+                self.note_entry.delete(0, tk.END)
+                self.color_var.set("White")
+                self.save_tasks()
+                print(f"Added task: {task}, tag: {tag}, color: {color}, note: {note}")
+            else:
+                messagebox.showwarning("Warning", "Please enter a task.")
+        except Exception as e:
+            print(f"Error adding task: {str(e)}")
+            messagebox.showerror("Error", f"Failed to add task: {str(e)}")
+
+    def delete_task(self):
+        try:
+            selected_task_index = self.task_listbox.curselection()
+            print(f"Listbox selected index: {selected_task_index}")
+            if selected_task_index:
+                index = selected_task_index[0]
+            else:
+                index_input = self.index_entry.get()
+                if index_input:
+                    index = int(index_input) - 1
+                    if index < 0 or index >= len(self.tasks):
+                        raise ValueError("Invalid task number")
+                else:
+                    raise IndexError("No task selected or task number entered")
+
+            removed_task = self.tasks[index]["task"]
+            self.tasks.pop(index)
+            self.update_listbox()
+            self.index_entry.delete(0, tk.END)
+            self.save_tasks()
+            messagebox.showinfo("Success", f"Task '{removed_task}' deleted successfully.")
+        except IndexError:
+            messagebox.showwarning("Warning", "Please select a task or enter a valid task number.")
+        except ValueError as ve:
+            messagebox.showwarning("Warning", str(ve))
+        except Exception as e:
+            print(f"Error in delete_task: {str(e)}")
+            messagebox.showerror("Error", f"Failed to delete task: {str(e)}")
+
+    def toggle_pin_task(self):
+        try:
+            selected_task_index = self.task_listbox.curselection()
+            print(f"Listbox selected index for pin: {selected_task_index}")
+            if selected_task_index:
+                index = selected_task_index[0]
+            else:
+                index_input = self.index_entry.get()
+                if index_input:
+                    index = int(index_input) - 1
+                    if index < 0 or index >= len(self.tasks):
+                        raise ValueError("Invalid task number")
+                else:
+                    raise IndexError("No task selected or task number entered")
+
+            self.tasks[index]["pinned"] = not self.tasks[index]["pinned"]
+            self.update_listbox()
+            self.index_entry.delete(0, tk.END)
+            self.save_tasks()
+            status = "pinned" if self.tasks[index]["pinned"] else "unpinned"
+            messagebox.showinfo("Success", f"Task '{self.tasks[index]['task']}' {status}.")
+        except IndexError:
+            messagebox.showwarning("Warning", "Please select a task or enter a valid task number.")
+        except ValueError as ve:
+            messagebox.showwarning("Warning", str(ve))
+        except Exception as e:
+            print(f"Error in toggle_pin_task: {str(e)}")
+            messagebox.showerror("Error", f"Failed to pin/unpin task: {str(e)}")
+
+    def view_note(self):
+        try:
+            selected_task_index = self.task_listbox.curselection()
+            print(f"Listbox selected index for view note: {selected_task_index}")
+            if selected_task_index:
+                index = selected_task_index[0]
+            else:
+                index_input = self.index_entry.get()
+                if index_input:
+                    index = int(index_input) - 1
+                    if index < 0 or index >= len(self.tasks):
+                        raise ValueError("Invalid task number")
+                else:
+                    raise IndexError("No task selected or task number entered")
+
+            note = self.tasks[index]["note"]
+            task = self.tasks[index]["task"]
+            messagebox.showinfo(f"Note for '{task}'", note if note else "No note added.")
+            self.index_entry.delete(0, tk.END)
+        except IndexError:
+            messagebox.showwarning("Warning", "Please select a task or enter a valid task number.")
+        except ValueError as ve:
+            messagebox.showwarning("Warning", str(ve))
+        except Exception as e:
+            print(f"Error in view_note: {str(e)}")
+            messagebox.showerror("Error", f"Failed to view note: {str(e)}")
+
+if __name__ == "__main__":
+    try:
+        root = tk.Tk()
+        print("Tkinter root created")
+        app = TodoApp(root)
+        root.mainloop()
+    except Exception as e:
+        print(f"Error starting application: {str(e)}")
